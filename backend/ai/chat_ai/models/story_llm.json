@@ -1,0 +1,16 @@
+{
+  "id": "story-llm",
+  "name": "Story LLM (Qwen 3.5 4B)",
+  "provider": "ollama",
+  "ollama_model": "story-llm",
+  "modelfile_path": "backend/ai/chat_ai/models/Modelfile.txt",
+  "options": {
+    "temperature": 0.78,
+    "top_p": 0.90,
+    "repeat_penalty": 1.15,
+    "repeat_last_n": 128,
+    "num_predict": 400,
+    "num_ctx": 8192
+  },
+  "think": false
+}

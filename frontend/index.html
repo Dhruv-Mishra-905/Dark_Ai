@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Local AI Studio — Chat &amp; Image Gen</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Local AI Studio</h1>
+      </div>
+
+      <div class="tablist" role="tablist" aria-label="AI Modes">
+        <button type="button" role="tab" id="tab-chat" aria-selected="false" tabindex="0">Chat</button>
+        <button type="button" role="tab" id="tab-image" aria-selected="false" tabindex="-1">Image Gen</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="bg-bar">
+    <div class="bg-bar-inner">
+      <div class="status-group">
+        <span class="status-badge">
+          <span class="dot" id="status-dot" data-state="idle" aria-hidden="true"></span>
+          <span id="status-label">Background: Idle</span>
+        </span>
+        <span class="status-detail" id="status-detail" role="status" aria-live="polite">
+          Choose Chat or Image Gen to start.
+        </span>
+      </div>
+      <div>
+        <button type="button" class="btn-secondary" id="stop-all-btn">Stop All BG</button>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section id="mode-chooser" class="chooser" aria-labelledby="chooser-title">
+      <h2 id="chooser-title">Pick a mode to start</h2>
+      <p>Only the selected AI runs in the background so your GPU VRAM stays free.</p>
+      <div class="chooser-grid">
+        <button type="button" class="mode-card" id="pick-chat">
+          <span class="mode-card-title">Chat (Roleplay AI)</span>
+          <span class="mode-card-desc">Runs only the Chat AI model in the background. Image AI stays stopped.</span>
+        </button>
+        <button type="button" class="mode-card" id="pick-image">
+          <span class="mode-card-title">Image Gen (Image AI)</span>
+          <span class="mode-card-desc">Unloads Chat AI and runs only Image AI in the background.</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+      <div class="panel-card">
+        <div class="panel-toolbar">
+          <h2>Roleplay Chat</h2>
+          <div class="toolbar-controls">
+            <div class="inline-field">
+              <label for="chat-character">Character</label>
+              <select id="chat-character" name="character_id"></select>
+            </div>
+            <div class="inline-field">
+              <label for="chat-model">Model</label>
+              <select id="chat-model" name="model_id"></select>
+            </div>
+            <button type="button" class="btn-secondary" id="clear-chat-btn">New Story</button>
+          </div>
+        </div>
+
+        <details class="settings-box" id="char-profile-box">
+          <summary>Character Profile (<span id="char-profile-name">Default</span>)</summary>
+          <div class="char-details">
+            <div>
+              <strong>Bio:</strong>
+              <p id="char-bio-view" class="char-field-text"></p>
+            </div>
+            <div>
+              <strong>Behavior:</strong>
+              <p id="char-behavior-view" class="char-field-text"></p>
+            </div>
+            <div>
+              <strong>Talk Style:</strong>
+              <p id="char-style-view" class="char-field-text"></p>
+            </div>
+          </div>
+        </details>
+
+        <div id="chat-log" role="region" class="chat-log scroller" tabindex="0" aria-label="Conversation history">
+          <p class="empty-hint" id="chat-empty">
+            Start a scene in English or Hinglish. Press Enter to send, Shift+Enter for a new line.
+          </p>
+        </div>
+
+        <details class="settings-box">
+          <summary>Chat Settings</summary>
+          <div class="settings-grid">
+            <div class="field">
+              <label for="chat-temp">Temperature</label>
+              <input type="number" id="chat-temp" name="temperature" min="0.1" max="1.5" step="0.05" value="0.78">
+            </div>
+            <div class="field">
+              <label for="chat-tokens">Max Tokens</label>
+              <input type="number" id="chat-tokens" name="num_predict" min="64" max="2048" step="32" value="400">
+            </div>
+            <div class="field full-span">
+              <label for="chat-system">Optional System Prompt Override</label>
+              <textarea id="chat-system" name="system_prompt" class="auto-grow" placeholder="Leave empty to use character files + model default prompt..."></textarea>
+            </div>
+          </div>
+        </details>
+
+        <form id="chat-form" class="composer" novalidate>
+          <p id="chat-error" class="error-text" role="alert" hidden></p>
+          <div class="field">
+            <label for="chat-input" class="visually-hidden">Your message or action</label>
+            <div class="composer-row">
+              <textarea
+                id="chat-input"
+                name="message"
+                class="auto-grow"
+                placeholder="Describe your scene or character action..."
+                required
+              ></textarea>
+              <button type="submit" class="btn-primary" id="chat-send-btn">Send</button>
+              <button type="button" class="btn-secondary" id="chat-stop-btn" hidden>Stop</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="panel-image" role="tabpanel" aria-labelledby="tab-image" hidden>
+      <div class="panel-card">
+        <div class="panel-toolbar">
+          <h2>Image Generation</h2>
+          <div class="toolbar-controls">
+            <div class="inline-field">
+              <label for="img-model">Model</label>
+              <select id="img-model" name="model_id"></select>
+            </div>
+          </div>
+        </div>
+
+        <form id="img-form" class="field form-stack" novalidate>
+          <div class="field">
+            <label for="img-prompt">Prompt</label>
+            <textarea
+              id="img-prompt"
+              name="prompt"
+              class="auto-grow"
+              placeholder="Photorealistic portrait of a traveler at a rain-soaked night market, warm lantern glow..."
+              required
+            ></textarea>
+          </div>
+
+          <div class="field">
+            <label for="img-neg">Negative Prompt</label>
+            <textarea id="img-neg" name="negative_prompt" class="auto-grow"></textarea>
+          </div>
+
+          <div class="settings-grid">
+            <div class="field">
+              <label for="img-size">Size</label>
+              <select id="img-size" name="size">
+                <option value="512x512" selected>512 x 512 (Fast)</option>
+                <option value="512x768">512 x 768 (Portrait)</option>
+                <option value="768x512">768 x 512 (Landscape)</option>
+                <option value="768x768">768 x 768 (HQ)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="img-steps">Steps</label>
+              <input type="number" id="img-steps" name="steps" min="5" max="60" value="25">
+            </div>
+            <div class="field">
+              <label for="img-cfg">CFG Scale</label>
+              <input type="number" id="img-cfg" name="cfg_scale" min="1" max="20" step="0.5" value="6.5">
+            </div>
+            <div class="field">
+              <label for="img-seed">Seed (-1 = random)</label>
+              <input type="number" id="img-seed" name="seed" value="-1">
+            </div>
+          </div>
+
+          <div class="toolbar-controls">
+            <button type="submit" class="btn-primary" id="img-gen-btn">Generate Image</button>
+          </div>
+
+          <div class="progress-wrap" id="img-progress-wrap" hidden>
+            <progress id="img-progress" max="100" value="0"></progress>
+            <span id="img-progress-text" class="hint">0%</span>
+          </div>
+
+          <p id="img-error" class="error-text" role="alert" hidden></p>
+        </form>
+
+        <div id="img-result" class="img-result" hidden>
+          <img id="img-preview" src="" alt="Generated image preview">
+          <div class="img-meta">
+            <span id="img-info"></span>
+            <a id="img-download" href="#" download class="btn-secondary">Download PNG</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

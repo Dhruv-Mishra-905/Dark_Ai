@@ -1,0 +1,3 @@
+# Character Bio
+# Write your roleplay character's background, adult age, appearance, and world setting here.
+# Lines starting with '#' are treated as comments and ignored.

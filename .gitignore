@@ -1,0 +1,20 @@
+# Python cache & environment
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# Large AI model weights & local Forge runtime (>100 MB GitHub limit)
+backend/ai/img_ai/Forge/
+*.gguf
+*.safetensors
+*.ckpt
+*.bin
+*.pt
+*.pth
+
+# Generated images
+backend/ai/img_ai/outputs/*
+!backend/ai/img_ai/outputs/.gitkeep

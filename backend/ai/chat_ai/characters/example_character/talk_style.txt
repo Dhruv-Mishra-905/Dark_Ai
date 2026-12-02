@@ -1,0 +1,3 @@
+# Character Talk Style
+# Write speaking language (e.g., Hinglish/English), tone, and dialogue formatting rules here.
+# Lines starting with '#' are treated as comments and ignored.

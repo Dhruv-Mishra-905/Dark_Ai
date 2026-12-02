@@ -1,0 +1,3 @@
+# Character Behavior
+# Write personality traits, roleplay rules, pacing, and boundaries here.
+# Lines starting with '#' are treated as comments and ignored.

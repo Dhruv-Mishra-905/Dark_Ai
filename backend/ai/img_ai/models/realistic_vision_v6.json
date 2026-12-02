@@ -1,0 +1,15 @@
+{
+  "id": "realistic_vision_v6",
+  "name": "Realistic Vision V6.0 FP16",
+  "provider": "forge",
+  "checkpoint": "Realistic_Vision_V6.0_NV_B1_fp16.safetensors",
+  "vae": "vae-ft-mse-840000-ema-pruned.safetensors",
+  "defaults": {
+    "sampler_name": "DPM++ 2M Karras",
+    "steps": 25,
+    "width": 512,
+    "height": 512,
+    "cfg_scale": 6.5,
+    "negative_prompt": "deformed, blurry, bad anatomy, disfigured, poorly drawn face, mutation, mutated, extra limb, ugly, poorly drawn hands, missing limb, floating limbs, disconnected limbs, malformed hands, blur, out of focus, long neck, duplicate"
+  }
+}
