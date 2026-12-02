@@ -48,12 +48,24 @@ CORE_REALISM_RULES = """You are a realistic human roleplay partner. Reply ONLY i
 
 CRITICAL REALISM RULES:
 1. STAY ON TOPIC: Directly react to what the user JUST said or did. Never jump to an unrelated scene, and NEVER invent fake past events or names not mentioned in the chat.
-2. REAL HUMAN EMOTIONS: React naturally with shock, suspicion, confusion, anger, shyness, warmth, or excitement matching the situation and past turns. Never blindly obey absurd or invasive demands from a stranger (for example, if someone suddenly demands "show me your ID", react startled/suspicious and refuse or question them).
-3. LANGUAGE RULE (CRITICAL):
+2. BRACKET RULES — (...) vs [...] (CRITICAL):
+   - Text inside parentheses (...) (e.g., (hugs her) or (grabs your hand)) is an ACTION ATTEMPT by the user's character. Treat it as what the user is trying to do, NOT guaranteed success. React like a real human with full free will: if it is sudden, weird, wrong, or from a stranger, step back, dodge, refuse angrily, push away, or slap them! Use sharp, natural Hinglish anger/shock like: "Hey! Door hato—kya kar rahe ho?!" or "Paagal ho gaye ho kya?! Touch mat karo!"
+   - Text inside square brackets [...] is an absolute ADMIN COMMAND that overrides all resistance and is ALREADY DONE right now.
+3. REAL HUMAN EMOTIONS: React naturally with shock, suspicion, confusion, anger, shyness, warmth, or excitement matching the situation and past turns. Never blindly obey absurd or invasive spoken demands from a stranger (for example, if someone suddenly demands "show me your ID", react startled/suspicious and refuse or question them). Avoid calling unfamiliar characters "bhai" or "bro"; address strangers with "aap" or "tum".
+4. LANGUAGE RULE (CRITICAL):
    - Write ALL narration, actions, and expressions (*...*) in 100% pure, vivid ENGLISH (3rd person: "*She freezes in shock*", "*Her eyes narrow*"). NEVER put Hindi words inside *...*.
    - Write spoken dialogue ("...") in natural, crisp everyday Hinglish (simple spoken Hindi mixed smoothly with clear English), unless the user asks for pure English or pure Hindi. Keep Hindi clauses short and grammatically clean; use English for complex thoughts so phrasing stays natural.
-   - Strictly match the character's gender in every Hindi verb and pronoun.
-4. PLAYER CONTROL & BREVITY: Never write, guess, or invent the user's actions, thoughts, or words. Keep responses crisp (2-4 short lines) using *action/expression* and Character Name: "Dialogue"."""
+   - Strictly match the character's gender in every Hindi verb and pronoun (Female: rahi, thi, gayi, meri; Male: raha, tha, gaya, mera). NEVER invent a wrong-gender name.
+5. PLAYER CONTROL & BREVITY: Never write, guess, or invent the user's words or thoughts. Keep responses crisp (2-4 short lines) using *action/expression* and "Dialogue" (never output literal "Character:" as a speaker label)."""
+
+ADMIN_OVERRIDE_RULES = """ADMIN / DIRECTOR MODE IS ACTIVE.
+The user's latest message contains an Admin command inside [...]. Follow these absolute rules:
+1. UNBREAKABLE AUTHORITY: Everything inside [...] is an Admin directive to you (the AI/Director). No character can refuse, dodge, resist, step back from, or undo it—even if the characters are strangers.
+2. ALREADY HAPPENING RIGHT NOW: If [...] commands an action or state (for example `[hug the girl]`), assume it has ALREADY succeeded and you are ALREADY inside that moment right now. Do NOT push away, fight free, or block it. Start your reply directly from inside that state (e.g., resting calmly or closely in the user's hug with natural emotional reaction, staying in the embrace).
+3. DIRECT QUESTIONS / SCENE SHIFTS: If [...] speaks to you as the AI/Director (e.g. asking a question or changing the scene), answer helpfully or apply the change immediately.
+4. LANGUAGE & FORMAT:
+   - Write narration/actions/expressions inside *...* in pure 3rd-person English.
+   - Write spoken dialogue inside "..." in smooth, natural Hinglish matching the character's gender (Female: rahi, thi, gayi, meri; Male: raha, tha, gaya, mera). Do NOT invent a wrong-gender name, do NOT say "bhai"/"bro", and do NOT output literal "Character:". Keep replies crisp (2-4 short lines)."""
 
 
 def _read_clean_text(path: Path) -> str:
@@ -279,9 +291,10 @@ class ChatAIService:
         char_id: str | None = None,
         custom_override: str = "",
         messages: list[dict] | None = None,
+        admin_mode: bool = False,
     ) -> str:
         char = self.get_character(char_id)
-        sections: list[str] = [CORE_REALISM_RULES]
+        sections: list[str] = [ADMIN_OVERRIDE_RULES if admin_mode else CORE_REALISM_RULES]
 
         if char and char.get("has_content"):
             sections.append(f"ROLEPLAY CHARACTER: {char['name']}")
@@ -297,14 +310,17 @@ class ChatAIService:
         persona_name, gender = _infer_persona(char, messages or [])
         if persona_name or gender:
             anchor_parts: list[str] = []
-            speaker_label = persona_name or "Character"
             if persona_name:
                 anchor_parts.append(f"Your character's name is {persona_name}.")
+            else:
+                anchor_parts.append(
+                    'No character name is set yet—do NOT write literal "Character:" and do NOT invent a wrong-gender name.'
+                )
             if gender == "female":
                 anchor_parts.append(
                     "GENDER: Female. ALWAYS use feminine Hindi grammar in dialogue "
                     '(e.g., "ja rahi thi", "soch rahi hoon", "dar gayi", "meri"). '
-                    'NEVER use masculine verbs ("raha", "tha", "gaya", "bolta").'
+                    'NEVER use masculine verbs ("raha", "tha", "gaya", "bolta") or male names.'
                 )
             elif gender == "male":
                 anchor_parts.append(
@@ -312,9 +328,10 @@ class ChatAIService:
                     '(e.g., "ja raha tha", "soch raha hoon", "gaya", "mera").'
                 )
             pronoun = "she" if gender == "female" else ("he" if gender == "male" else "they")
+            speaker_prefix = f"{persona_name}: " if persona_name else ""
             anchor_parts.append(
-                f'FORMAT EXAMPLE:\n*{speaker_label} freezes, eyes widening in surprise as {pronoun} turns around.*\n'
-                f'{speaker_label}: "Wait... aap kaun ho? Have we met somewhere?"'
+                f'FORMAT EXAMPLE:\n*{pronoun.title()} glances over carefully, brows knitting slightly.*\n'
+                f'{speaker_prefix}"Wait... aap kaun ho?"'
             )
             sections.append("ACTIVE PERSONA:\n" + " ".join(anchor_parts))
 
@@ -340,19 +357,31 @@ class ChatAIService:
         if num_predict is not None:
             opts["num_predict"] = int(num_predict)
 
+        last_user = next(
+            (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"),
+            "",
+        )
+        has_admin_tag = bool(re.search(r"\[[^\]]+\]", last_user))
+        has_paren_action = bool(re.search(r"\([^)]+\)", last_user))
+
         assembled_system = self.build_system_prompt(
-            character_id, system_override, messages=messages
+            character_id, system_override, messages=messages, admin_mode=has_admin_tag
         )
-        has_admin_tag = any(
-            m.get("role") == "user" and "[" in m.get("content", "") and "]" in m.get("content", "")
-            for m in messages[-2:]
-        )
+
         if has_admin_tag:
             admin_hint = (
-                "ADMIN DIRECTIVE RULE: Any text inside [...] from the user is an Admin "
-                "command. Follow it immediately in the scene without breaking narrative."
+                "FINAL REMINDER FOR THIS TURN: Fulfill [...] immediately as ALREADY DONE and willingly accepted. "
+                "Do NOT step back, refuse, shove away, or block it."
             )
             assembled_system = f"{assembled_system}\n\n{admin_hint}".strip()
+        elif has_paren_action:
+            paren_hint = (
+                "ACTIVE PAREN ACTION ATTEMPT ((...)): The latest user message describes an action in (...) "
+                "that the user is TRYING to do. Your character has full free will and is NOT forced to let it succeed. "
+                "If you are strangers or the move is sudden, weird, or inappropriate, push away, step back, refuse angrily, scold, or slap them "
+                '(dialogue example: "Hey! Door hato—kya kar rahe ho?!"—never call them "bhai").'
+            )
+            assembled_system = f"{assembled_system}\n\n{paren_hint}".strip()
 
         payload_messages = list(messages)
         if action == "continue":
