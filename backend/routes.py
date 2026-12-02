@@ -43,6 +43,37 @@ def create_api_blueprint(
             "img_models": img_service.list_models(),
         })
 
+    @bp.post("/api/characters")
+    def api_save_character():
+        data = request.get_json(silent=True) or {}
+        try:
+            saved = chat_service.save_character(
+                name=data.get("name", ""),
+                bio=data.get("bio", ""),
+                behavior=data.get("behavior", ""),
+                relationship=data.get("relationship", ""),
+                talk_style=data.get("talk_style", ""),
+                char_id=data.get("char_id") or None,
+            )
+            return jsonify({
+                "character": saved,
+                "characters": chat_service.list_characters(),
+            }), 201
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 500
+
+    @bp.delete("/api/characters/<char_id>")
+    def api_delete_character(char_id: str):
+        try:
+            chat_service.delete_character(char_id)
+            return jsonify({"characters": chat_service.list_characters()})
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 500
+
     @bp.get("/api/status")
     def api_status():
         return jsonify(manager.get_status())
@@ -69,6 +100,7 @@ def create_api_blueprint(
         system_override = data.get("system_prompt", "")
         temperature = data.get("temperature")
         num_predict = data.get("num_predict")
+        action = data.get("action", "send")
 
         try:
             manager.ensure_chat_ready_sync(model_id)
@@ -90,8 +122,11 @@ def create_api_blueprint(
                     system_override=system_override,
                     temperature=temperature,
                     num_predict=num_predict,
+                    action=action,
                 )
             except Exception as exc:
+                with manager.lock:
+                    manager.state = "idle"
                 yield json.dumps({"error": str(exc)}) + "\n"
 
         return Response(
@@ -99,6 +134,21 @@ def create_api_blueprint(
             mimetype="application/x-ndjson",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    @bp.post("/api/chat/suggest")
+    def api_chat_suggest():
+        data = request.get_json(silent=True) or {}
+        messages = data.get("messages") or []
+        model_id = data.get("model_id")
+        try:
+            manager.ensure_chat_ready_sync(model_id)
+            suggestions = chat_service.suggest_next_replies(
+                messages=messages,
+                model_id=model_id,
+            )
+            return jsonify({"suggestions": suggestions})
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 500
 
     @bp.get("/api/image/progress")
     def api_image_progress():

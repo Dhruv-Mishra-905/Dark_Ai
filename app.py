@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import atexit
 import signal
+import socket
 import sys
 
 sys.dont_write_bytecode = True
 
-from flask import Flask
+from flask import Flask, jsonify, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from backend import config
@@ -47,10 +48,30 @@ def create_app() -> tuple[Flask, BackendManager]:
         static_folder=str(config.FRONTEND_DIR),
         static_url_path="",
     )
+    flask_app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
+
     if config.TRUST_PROXY:
         flask_app.wsgi_app = ProxyFix(
             flask_app.wsgi_app, x_for=1, x_proto=1, x_host=1
         )
+
+    @flask_app.errorhandler(404)
+    def handle_404(err):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": f"API route not found: {request.path}"}), 404
+        return err
+
+    @flask_app.errorhandler(405)
+    def handle_405(err):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Method not allowed."}), 405
+        return err
+
+    @flask_app.errorhandler(500)
+    def handle_500(err):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Internal server error."}), 500
+        return err
 
     flask_app.register_blueprint(
         create_api_blueprint(manager=manager, chat_service=chat_service, img_service=img_service)
@@ -72,6 +93,14 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, lambda *a: (_cleanup(), sys.exit(0)))
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, lambda *a: (_cleanup(), sys.exit(0)))
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if probe.connect_ex((config.HOST, config.PORT)) == 0:
+            print(
+                f"ERROR: Port {config.PORT} on {config.HOST} is already in use.\n"
+                "Stop the older app.py terminal (Ctrl+C) first, or set PORT=5001."
+            )
+            sys.exit(1)
 
     print("=" * 60)
     print("  Local AI Studio")

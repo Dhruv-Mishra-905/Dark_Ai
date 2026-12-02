@@ -19,7 +19,7 @@ backend/
   ai/
     chat_ai/
       models/                       # Chat model configs, Modelfile, and GGUF model
-      characters/                   # Roleplay characters (bio.txt, behavior.txt, talk_style.txt)
+      characters/                   # Roleplay characters (bio.txt, behavior.txt, relationship.txt, talk_style.txt)
       service.py                    # Chat streaming service
     img_ai/
       models/                       # Image model JSON configs
@@ -41,8 +41,9 @@ Open **http://127.0.0.1:5000** in your browser.
 
 ## Add a Roleplay Character
 
+- Click **Create Character** in the navbar (or `+` next to the Character picker) to enter **Name**, **Bio**, **Behaviour**, **Relationship**, and **Talk Style** directly from the web UI, **or**:
 1. Copy `backend/ai/chat_ai/characters/example_character/` and rename it to your character's name.
-2. Edit `bio.txt`, `behavior.txt`, and `talk_style.txt` (lines starting with `#` are ignored).
+2. Edit `bio.txt`, `behavior.txt`, `relationship.txt`, and `talk_style.txt` (lines starting with `#` are ignored).
 3. Refresh the web page and pick the character from the **Character** dropdown.
 
 ## Deployment Notes

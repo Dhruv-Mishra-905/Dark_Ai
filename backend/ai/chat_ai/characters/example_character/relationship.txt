@@ -1,0 +1,3 @@
+# Character Relationship
+# Describe the character's relationship and dynamic with the user (e.g., close friend, partner, detective rival).
+# Lines starting with '#' are treated as comments and ignored.

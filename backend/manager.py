@@ -180,6 +180,8 @@ class BackendManager:
                     return
                 self.detail = "Checking chat model..."
             ollama_name = self.ensure_chat_model_exists(model_id)
+            model_cfg = self.chat_service.get_model(model_id)
+            num_ctx = model_cfg.get("options", {}).get("num_ctx", 4096)
             with self.lock:
                 if epoch != self.epoch:
                     return
@@ -187,7 +189,12 @@ class BackendManager:
                 self.detail = f"Loading {ollama_name} into memory..."
             r = requests.post(
                 f"{config.OLLAMA_URL}/api/chat",
-                json={"model": ollama_name, "messages": [], "keep_alive": "15m"},
+                json={
+                    "model": ollama_name,
+                    "messages": [],
+                    "keep_alive": "30m",
+                    "options": {"num_ctx": num_ctx},
+                },
                 timeout=90,
             )
             r.raise_for_status()
@@ -338,7 +345,15 @@ class BackendManager:
             return self.get_status()
 
     def ensure_chat_ready_sync(self, model_id: str | None = None) -> None:
+        model_cfg = self.chat_service.get_model(model_id)
+        target_name = model_cfg.get("ollama_model", config.DEFAULT_OLLAMA_MODEL)
         with self.lock:
+            if (
+                self.active_mode == "chat"
+                and self.state == "ready"
+                and self.active_chat_model == target_name
+            ):
+                return
             if self.active_mode != "chat":
                 if config.EXCLUSIVE_MODE:
                     self._stop_forge()
