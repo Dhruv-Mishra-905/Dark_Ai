@@ -39,6 +39,25 @@
   const suggestList = document.getElementById('suggest-list');
   const suggestClose = document.getElementById('suggest-close');
 
+  const chatStage = document.getElementById('chat-stage');
+  const moodHearts = document.getElementById('mood-hearts');
+  const moodBadge = document.getElementById('mood-badge');
+  const moodLabel = document.getElementById('mood-label');
+  const fxToggleBtn = document.getElementById('fx-toggle-btn');
+
+  const meterKnown = document.getElementById('meter-known');
+  const valKnown = document.getElementById('val-known');
+  const meterFriendship = document.getElementById('meter-friendship');
+  const valFriendship = document.getElementById('val-friendship');
+  const meterRelationship = document.getElementById('meter-relationship');
+  const valRelationship = document.getElementById('val-relationship');
+  const meterDesire = document.getElementById('meter-desire');
+  const valDesire = document.getElementById('val-desire');
+
+  const sceneImgOffer = document.getElementById('scene-img-offer');
+  const createSceneImgBtn = document.getElementById('create-scene-img-btn');
+  const dismissSceneImgBtn = document.getElementById('dismiss-scene-img-btn');
+
   async function parseJsonSafe(res) {
     const text = await res.text();
     try {
@@ -97,6 +116,126 @@
   let statusTimer = null;
   let editingCharId = null;
   let metaCache = { chat_models: [], characters: [], img_models: [] };
+
+  let meters = { known: 5, friendship: 5, relationship: 0, desire: 0, mood: 'neutral' };
+  let meterSnapshots = [{ len: 0, state: { ...meters } }];
+  let fxPaused = false;
+  let inlineImgBusy = false;
+
+  const randomOfferGap = () => 5 + Math.floor(Math.random() * 4); // random 5..8 messages
+  let nextImageOfferAt = randomOfferGap();
+
+  function populateAmbientHearts() {
+    if (!moodHearts) return;
+    moodHearts.replaceChildren();
+    const specs = [
+      { left: '8%', size: 15, dur: '10.5s', delay: '-2s', drift: '14px' },
+      { left: '16%', size: 22, dur: '13.2s', delay: '-7s', drift: '-16px' },
+      { left: '25%', size: 14, dur: '9.8s', delay: '-4s', drift: '10px' },
+      { left: '34%', size: 19, dur: '12.4s', delay: '-9s', drift: '-12px' },
+      { left: '43%', size: 16, dur: '11.0s', delay: '-1s', drift: '18px' },
+      { left: '52%', size: 24, dur: '14.0s', delay: '-5s', drift: '-14px' },
+      { left: '61%', size: 14, dur: '10.2s', delay: '-8s', drift: '12px' },
+      { left: '70%', size: 20, dur: '12.8s', delay: '-3s', drift: '-18px' },
+      { left: '79%', size: 15, dur: '9.6s', delay: '-6s', drift: '15px' },
+      { left: '88%', size: 21, dur: '13.5s', delay: '-10s', drift: '-10px' },
+    ];
+    const svgNS = 'http://www.w3.org/2000/svg';
+    for (const sp of specs) {
+      const holder = document.createElement('span');
+      holder.className = 'mood-heart';
+      holder.style.left = sp.left;
+      holder.style.setProperty('--size', `${sp.size}px`);
+      holder.style.setProperty('--dur', sp.dur);
+      holder.style.setProperty('--delay', sp.delay);
+      holder.style.setProperty('--drift', sp.drift);
+
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'currentColor');
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute(
+        'd',
+        'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'
+      );
+      svg.appendChild(path);
+      holder.appendChild(svg);
+      moodHearts.appendChild(holder);
+    }
+  }
+  populateAmbientHearts();
+
+  function renderMetersAndMood(state) {
+    meters = {
+      known: Math.max(0, Math.min(100, Number(state.known ?? 5))),
+      friendship: Math.max(0, Math.min(100, Number(state.friendship ?? 5))),
+      relationship: Math.max(0, Math.min(100, Number(state.relationship ?? 0))),
+      desire: Math.max(0, Math.min(100, Number(state.desire ?? 0))),
+      mood: String(state.mood || 'neutral').toLowerCase(),
+    };
+
+    meterKnown.value = meters.known;
+    valKnown.textContent = `${meters.known}%`;
+    meterFriendship.value = meters.friendship;
+    valFriendship.textContent = `${meters.friendship}%`;
+    meterRelationship.value = meters.relationship;
+    valRelationship.textContent = `${meters.relationship}%`;
+    meterDesire.value = meters.desire;
+    valDesire.textContent = `${meters.desire}%`;
+
+    const prettyMood = meters.mood.charAt(0).toUpperCase() + meters.mood.slice(1);
+    moodBadge.dataset.mood = meters.mood;
+    moodLabel.textContent = `Mood: ${prettyMood}`;
+    chatStage.dataset.mood = meters.mood;
+  }
+
+  function getInitialMetersForChar() {
+    const ch = metaCache.characters.find((c) => c.id === chatCharacter.value);
+    if (ch && ch.initial_meters) {
+      return { ...ch.initial_meters };
+    }
+    return { known: 5, friendship: 5, relationship: 0, desire: 0, mood: 'neutral' };
+  }
+
+  function resetMetersForChat() {
+    const init = getInitialMetersForChar();
+    renderMetersAndMood(init);
+    meterSnapshots = [{ len: 0, state: { ...init } }];
+    sceneImgOffer.hidden = true;
+    nextImageOfferAt = randomOfferGap();
+  }
+
+  function saveMeterSnapshot(len) {
+    meterSnapshots = meterSnapshots.filter((s) => s.len < len);
+    meterSnapshots.push({ len, state: { ...meters } });
+  }
+
+  function rollbackMetersToLen(len) {
+    meterSnapshots = meterSnapshots.filter((s) => s.len <= len);
+    const latest = meterSnapshots.at(-1);
+    renderMetersAndMood(latest ? latest.state : getInitialMetersForChar());
+    if (len < nextImageOfferAt) {
+      sceneImgOffer.hidden = true;
+    }
+  }
+
+  function maybeOfferSceneImage() {
+    if (
+      !inlineImgBusy &&
+      chatAbort === null &&
+      history.length >= nextImageOfferAt &&
+      history.length > 0
+    ) {
+      sceneImgOffer.hidden = false;
+    }
+  }
+
+  fxToggleBtn.addEventListener('click', () => {
+    fxPaused = !fxPaused;
+    chatStage.dataset.fx = fxPaused ? 'paused' : 'on';
+    fxToggleBtn.setAttribute('aria-pressed', String(fxPaused));
+    fxToggleBtn.querySelector('span').textContent = fxPaused ? 'FX Off' : 'FX On';
+  });
 
   // Responsive navbar (wide inline bar vs mobile hamburger popover)
   const supportsPopover = Object.hasOwn(HTMLElement.prototype, 'popover');
@@ -233,7 +372,7 @@
       const res = await fetch('/api/status');
       if (!res.ok) return;
       const data = await res.json();
-      if (data.active_mode !== currentMode) {
+      if (currentMode === 'none' && data.active_mode !== 'none') {
         applyView(data.active_mode);
       }
       renderStatus(data);
@@ -347,7 +486,12 @@
     } catch {}
   }
 
-  chatCharacter.addEventListener('change', syncCharacterButtons);
+  chatCharacter.addEventListener('change', () => {
+    syncCharacterButtons();
+    if (history.length === 0) {
+      resetMetersForChat();
+    }
+  });
   imgModel.addEventListener('change', applyImageModelDefaults);
 
   chatModel.addEventListener('change', () => {
@@ -557,7 +701,9 @@
     const sceneText = SCENARIOS[key];
     if (!sceneText) return;
     hideSuggestions();
+    resetMetersForChat();
     history = [{ role: 'assistant', content: sceneText }];
+    saveMeterSnapshot(history.length);
     chatLog.replaceChildren();
     appendMessage('assistant', sceneText);
     syncToolbarState();
@@ -657,6 +803,7 @@
     if (chatAbort) chatAbort.abort();
     history = [];
     hideSuggestions();
+    resetMetersForChat();
     chatLog.replaceChildren(chatEmpty);
     chatEmpty.hidden = false;
     chatError.hidden = true;
@@ -666,6 +813,154 @@
 
   chatStopBtn.addEventListener('click', () => {
     if (chatAbort) chatAbort.abort();
+  });
+
+  async function refreshMoodAfterTurn(turnLen) {
+    try {
+      const res = await fetch('/api/chat/mood', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: history,
+          character_id: chatCharacter.value || undefined,
+          model_id: chatModel.value || undefined,
+          meters,
+        }),
+      });
+      if (!res.ok) return;
+      const updated = await parseJsonSafe(res);
+      if (history.length < turnLen) return;
+      renderMetersAndMood(updated);
+      saveMeterSnapshot(turnLen);
+    } catch {}
+  }
+
+  async function generateSceneImageFromChat() {
+    if (inlineImgBusy || history.length === 0) return;
+    inlineImgBusy = true;
+    sceneImgOffer.hidden = true;
+    nextImageOfferAt = history.length + randomOfferGap();
+    chatError.hidden = true;
+
+    const card = document.createElement('article');
+    card.className = 'msg assistant scene-img-msg scene-card-msg';
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'msg-role';
+    roleLabel.textContent = 'Scene Image';
+
+    const statusLine = document.createElement('div');
+    statusLine.className = 'hint';
+    statusLine.textContent = 'Drafting detailed scene prompt...';
+
+    const prog = document.createElement('progress');
+    prog.max = 100;
+    prog.value = 0;
+
+    card.append(roleLabel, statusLine, prog);
+    chatEmpty.hidden = true;
+    chatLog.appendChild(card);
+    chatLog.scrollTop = chatLog.scrollHeight;
+
+    let progTimer = null;
+    try {
+      const promptRes = await fetch('/api/chat/scene-prompt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: history,
+          character_id: chatCharacter.value || undefined,
+          model_id: chatModel.value || undefined,
+          meters,
+        }),
+      });
+      const spec = await parseJsonSafe(promptRes);
+      if (!promptRes.ok) throw new Error(spec.error || `HTTP ${promptRes.status}`);
+
+      statusLine.textContent = 'Switching GPU to Forge & rendering high-detail image...';
+
+      progTimer = setInterval(async () => {
+        try {
+          const pr = await fetch('/api/image/progress');
+          if (!pr.ok) return;
+          const pd = await pr.json();
+          const pct = Math.max(0, Math.min(100, Math.round((pd.progress || 0) * 100)));
+          prog.value = pct;
+          if (pct > 0) statusLine.textContent = `Rendering detailed scene... ${pct}%`;
+        } catch {}
+      }, 700);
+
+      const genRes = await fetch('/api/image/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: spec.prompt,
+          model_id: imgModel.value || undefined,
+          negative_prompt: spec.negative_prompt,
+          width: spec.width || 512,
+          height: spec.height || 768,
+          steps: spec.steps || 30,
+          cfg_scale: spec.cfg_scale || 6.5,
+          seed: -1,
+        }),
+      });
+      const imgData = await parseJsonSafe(genRes);
+      if (!genRes.ok) throw new Error(imgData.error || `HTTP ${genRes.status}`);
+
+      clearInterval(progTimer);
+      progTimer = null;
+      prog.remove();
+
+      statusLine.textContent = spec.caption || 'Scene captured cleanly';
+
+      const frame = document.createElement('div');
+      frame.className = 'scene-img-frame';
+      const imgEl = document.createElement('img');
+      imgEl.src = imgData.image_url;
+      imgEl.width = imgData.width || 512;
+      imgEl.height = imgData.height || 768;
+      imgEl.alt = spec.caption || 'Generated scenario image';
+      frame.appendChild(imgEl);
+
+      const metaRow = document.createElement('div');
+      metaRow.className = 'scene-img-meta';
+      const infoSpan = document.createElement('span');
+      infoSpan.textContent = `${imgData.width}x${imgData.height} • ${imgData.elapsed}s • Seed ${imgData.seed}`;
+      const dlLink = document.createElement('a');
+      dlLink.href = imgData.image_url;
+      dlLink.download = imgData.filename;
+      dlLink.className = 'btn-secondary';
+      dlLink.textContent = 'Download PNG';
+      metaRow.append(infoSpan, dlLink);
+
+      const details = document.createElement('details');
+      details.className = 'scene-prompt-details';
+      const sum = document.createElement('summary');
+      sum.textContent = 'Detailed prompt used';
+      const pText = document.createElement('p');
+      pText.textContent = spec.prompt;
+      details.append(sum, pText);
+
+      card.append(frame, metaRow, details);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    } catch (err) {
+      prog.remove();
+      statusLine.className = 'error-text';
+      statusLine.textContent = `Scene image failed: ${err.message}`;
+    } finally {
+      if (progTimer) clearInterval(progTimer);
+      inlineImgBusy = false;
+      pollStatusOnce();
+    }
+  }
+
+  createSceneImgBtn.addEventListener('click', () => {
+    generateSceneImageFromChat();
+  });
+
+  dismissSceneImgBtn.addEventListener('click', () => {
+    sceneImgOffer.hidden = true;
+    nextImageOfferAt = history.length + randomOfferGap();
+    chatInput.focus();
   });
 
   async function runChatTurn(action = 'send', rollbackUserOnFail = false) {
@@ -690,6 +985,7 @@
           system_prompt: chatSystem.value.trim(),
           temperature: Number(chatTemp.value || 0.55),
           num_predict: Number(chatTokens.value || 180),
+          meters,
         }),
       });
 
@@ -734,6 +1030,8 @@
         renderRoleplayText(assistantBody, replyText);
         chatLog.scrollTop = chatLog.scrollHeight;
         history.push({ role: 'assistant', content: replyText.trim() });
+        const lenSnapshot = history.length;
+        refreshMoodAfterTurn(lenSnapshot);
       } else {
         assistantBody.parentElement.remove();
         if (rollbackUserOnFail) history.pop();
@@ -761,6 +1059,7 @@
       chatSendBtn.disabled = false;
       chatStopBtn.hidden = true;
       syncToolbarState();
+      maybeOfferSceneImage();
       chatInput.focus();
     }
   }
@@ -793,9 +1092,10 @@
 
     while (history.length > 0 && history.at(-1).role === 'assistant') {
       history.pop();
-      const msgs = chatLog.querySelectorAll('.msg');
+      const msgs = chatLog.querySelectorAll('.msg:not(.scene-card-msg)');
       if (msgs.length) msgs[msgs.length - 1].remove();
     }
+    rollbackMetersToLen(history.length);
     await runChatTurn('send', false);
   });
 
@@ -871,7 +1171,7 @@
     const removeCount = history.length - lastUserIdx;
     history.splice(lastUserIdx, removeCount);
 
-    const msgNodes = [...chatLog.querySelectorAll('.msg')];
+    const msgNodes = [...chatLog.querySelectorAll('.msg:not(.scene-card-msg)')];
     for (let i = 0; i < removeCount && msgNodes.length; i++) {
       msgNodes.pop().remove();
     }
@@ -880,6 +1180,7 @@
       chatEmpty.hidden = false;
     }
 
+    rollbackMetersToLen(history.length);
     chatInput.value = lastUserText;
     syncToolbarState();
     chatInput.focus();
@@ -892,13 +1193,14 @@
     chatError.hidden = true;
     hideSuggestions();
     history.pop();
-    const msgs = chatLog.querySelectorAll('.msg');
+    const msgs = chatLog.querySelectorAll('.msg:not(.scene-card-msg)');
     if (msgs.length) msgs[msgs.length - 1].remove();
 
     if (history.length === 0) {
       chatLog.replaceChildren(chatEmpty);
       chatEmpty.hidden = false;
     }
+    rollbackMetersToLen(history.length);
     syncToolbarState();
     chatInput.focus();
   });
@@ -982,6 +1284,8 @@
     }
   });
 
-  loadMeta();
+  loadMeta().then(() => {
+    if (history.length === 0) resetMetersForChat();
+  });
   pollStatusOnce();
 })();

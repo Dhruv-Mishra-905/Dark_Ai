@@ -183,6 +183,8 @@
 html, body {
   height: 100dvh;
   margin: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
 }
 
 body {
@@ -193,6 +195,7 @@ body {
   overflow-wrap: break-word;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 h1, h2 {
@@ -550,6 +553,7 @@ main {
   flex-direction: column;
   min-inline-size: 0;
   min-block-size: 0;
+  overflow: hidden;
 }
 
 /* Chat Workspace — fills remaining 100dvh height with zero page scroll */
@@ -558,12 +562,176 @@ main {
   min-inline-size: 0;
   min-block-size: 0;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-  gap: 0.45rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+  gap: 0.4rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0.85rem;
   padding: clamp(0.4rem, 1.2vw, 0.9rem);
+}
+
+/* Relationship, Friendship, Known, Desire Bars & Mood HUD */
+.bond-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.55rem;
+  background: var(--chat-bg);
+  border: 1px solid var(--border);
+  min-inline-size: 0;
+}
+
+.bond-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+}
+
+.mood-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.mood-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.mood-badge[data-mood="love"] .mood-dot,
+.mood-badge[data-mood="shy"] .mood-dot { background: #f472b6; }
+.mood-badge[data-mood="desire"] .mood-dot { background: #fb7185; }
+.mood-badge[data-mood="angry"] .mood-dot { background: #ef4444; }
+.mood-badge[data-mood="sad"] .mood-dot { background: #60a5fa; }
+.mood-badge[data-mood="horror"] .mood-dot { background: #2dd4bf; }
+.mood-badge[data-mood="happy"] .mood-dot { background: #4ade80; }
+
+.btn-fx {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.14rem 0.48rem;
+  min-block-size: 26px;
+  min-inline-size: 26px;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-fx[aria-pressed="true"] {
+  opacity: 0.65;
+}
+
+.bond-meters {
+  flex: 1 1 320px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.32rem 0.65rem;
+  min-inline-size: 0;
+}
+
+.bond-meter {
+  display: grid;
+  gap: 0.16rem;
+  min-inline-size: 0;
+}
+
+.meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+
+.meter-head label {
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meter-val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.bond-meter progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  inline-size: 100%;
+  block-size: 6px;
+  border-radius: 1e5px;
+  background: var(--surface-2);
+  --meter-fill: var(--accent);
+}
+
+.meter-known progress { --meter-fill: #38bdf8; }
+.meter-friendship progress { --meter-fill: #4ade80; }
+.meter-relationship progress { --meter-fill: #f472b6; }
+.meter-desire progress { --meter-fill: #fb7185; }
+
+.bond-meter progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.bond-meter progress::-webkit-progress-value {
+  background: var(--meter-fill);
+  border-radius: 1e5px;
+  transition: inline-size 0.45s ease-out;
+}
+
+.bond-meter progress::-moz-progress-bar {
+  background: var(--meter-fill);
+  border-radius: 1e5px;
+  transition: inline-size 0.45s ease-out;
+}
+
+@media (forced-colors: active) {
+  .bond-meter progress {
+    border: 1px solid CanvasText;
+  }
+  .bond-meter progress::-webkit-progress-value {
+    background: Highlight;
+  }
+  .bond-meter progress::-moz-progress-bar {
+    background: Highlight;
+  }
+}
+
+@media (max-width: 640px) {
+  .bond-hud {
+    gap: 0.3rem 0.5rem;
+    padding: 0.3rem 0.45rem;
+  }
+  .bond-meters {
+    flex: 1 1 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 0.55rem;
+  }
 }
 
 .subbar {
@@ -620,6 +788,8 @@ main {
   background: var(--chat-bg);
   border: 1px solid var(--border);
   flex-shrink: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .rp-legend::-webkit-scrollbar {
@@ -693,7 +863,155 @@ main {
   align-items: center;
 }
 
+/* Dark Mood Stage & Ambient Animations (keeps chats high-contrast & crystal clear) */
+.chat-stage {
+  position: relative;
+  min-block-size: 0;
+  min-inline-size: 0;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border);
+  background: #0c0f18;
+  color: #edf0f7;
+  overflow: hidden;
+  transition: background-color 0.8s ease, border-color 0.8s ease;
+  --stage-glow: radial-gradient(circle at 50% 25%, rgb(59 130 246 / 0.08), transparent 65%);
+}
+
+.chat-stage[data-mood="love"] {
+  background: #130811;
+  border-color: #4b243f;
+  --stage-glow: radial-gradient(circle at 50% 25%, rgb(244 114 182 / 0.14), transparent 70%);
+}
+
+.chat-stage[data-mood="desire"] {
+  background: #160711;
+  border-color: #5b1f3b;
+  --stage-glow: radial-gradient(circle at 50% 35%, rgb(251 113 133 / 0.16), transparent 68%);
+}
+
+.chat-stage[data-mood="shy"] {
+  background: #110914;
+  border-color: #462a52;
+  --stage-glow: radial-gradient(circle at 50% 25%, rgb(244 114 182 / 0.10), transparent 68%);
+}
+
+.chat-stage[data-mood="angry"] {
+  background: #160709;
+  border-color: #5c1c21;
+  --stage-glow: radial-gradient(circle at 50% 30%, rgb(239 68 68 / 0.16), transparent 68%);
+}
+
+.chat-stage[data-mood="sad"] {
+  background: #070c16;
+  border-color: #1f3352;
+  --stage-glow: radial-gradient(circle at 50% 20%, rgb(96 165 250 / 0.11), transparent 70%);
+}
+
+.chat-stage[data-mood="horror"] {
+  background: #050809;
+  border-color: #193236;
+  --stage-glow: radial-gradient(circle at 50% 50%, rgb(20 184 166 / 0.09), rgb(0 0 0 / 0.65) 85%);
+}
+
+.chat-stage[data-mood="happy"] {
+  background: #081214;
+  border-color: #1d4640;
+  --stage-glow: radial-gradient(circle at 50% 25%, rgb(74 222 128 / 0.10), transparent 68%);
+}
+
+.chat-stage:focus-within:has(#chat-log:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mood-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.mood-glow {
+  position: absolute;
+  inset: -12%;
+  background: var(--stage-glow);
+  opacity: 0.9;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mood-glow-breathe 8s ease-in-out infinite alternate;
+  }
+}
+
+.mood-hearts,
+.mood-rain,
+.mood-mist {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+
+.chat-stage:is([data-mood="love"], [data-mood="desire"], [data-mood="shy"]) .mood-hearts {
+  opacity: 1;
+}
+
+.chat-stage[data-mood="sad"] .mood-rain {
+  opacity: 0.24;
+  background-image: repeating-linear-gradient(
+    105deg,
+    transparent 0 28px,
+    rgb(147 197 253 / 0.16) 28px 29px,
+    transparent 29px 62px
+  );
+  background-size: 160px 160px;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mood-rain-fall 6s linear infinite;
+  }
+}
+
+.chat-stage[data-mood="horror"] .mood-mist {
+  opacity: 0.6;
+  background:
+    radial-gradient(ellipse at 20% 85%, rgb(45 212 191 / 0.08), transparent 55%),
+    radial-gradient(ellipse at 85% 15%, rgb(0 0 0 / 0.7), transparent 60%);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mood-mist-drift 10s ease-in-out infinite alternate;
+  }
+}
+
+.mood-heart {
+  position: absolute;
+  bottom: -1.5rem;
+  color: rgb(253 164 175 / 0.22);
+  will-change: transform, opacity;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mood-heart-rise var(--dur, 11s) linear var(--delay, 0s) infinite;
+  }
+}
+
+.mood-heart svg {
+  display: block;
+  inline-size: var(--size, 18px);
+  block-size: var(--size, 18px);
+}
+
+.chat-stage[data-fx="paused"] .mood-glow,
+.chat-stage[data-fx="paused"] .mood-heart,
+.chat-stage[data-fx="paused"] .mood-rain,
+.chat-stage[data-fx="paused"] .mood-mist {
+  animation-play-state: paused;
+}
+
+.chat-stage[data-fx="paused"] .mood-hearts,
+.chat-stage[data-fx="paused"] .mood-rain,
+.chat-stage[data-fx="paused"] .mood-mist {
+  opacity: 0;
+}
+
 .chat-log {
+  position: relative;
+  z-index: 1;
+  block-size: 100%;
   min-block-size: 0;
   min-inline-size: 0;
   overflow-y: auto;
@@ -701,9 +1019,64 @@ main {
   flex-direction: column;
   gap: 0.75rem;
   padding: clamp(0.55rem, 1.4vw, 0.9rem);
-  border-radius: 0.65rem;
-  background: var(--chat-bg);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: 0;
+}
+
+.chat-log:focus-visible {
+  outline: none;
+}
+
+.chat-log .empty-hint {
+  color: #97a1b4;
+}
+
+.chat-log .empty-title {
+  color: #edf0f7;
+}
+
+.chat-log .scenario-card {
+  background: rgb(20 23 34 / 0.92);
+  color: #edf0f7;
+  border-color: #2a3145;
+}
+
+.chat-log .scenario-desc {
+  color: #a1abc0;
+}
+
+@keyframes mood-heart-rise {
+  0% {
+    translate: 0 0;
+    scale: 0.85;
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  82% {
+    opacity: 0.65;
+  }
+  100% {
+    translate: var(--drift, 14px) -460px;
+    scale: 1.08;
+    opacity: 0;
+  }
+}
+
+@keyframes mood-glow-breathe {
+  from { opacity: 0.55; scale: 1; }
+  to { opacity: 1; scale: 1.06; }
+}
+
+@keyframes mood-rain-fall {
+  from { background-position: 0 0; }
+  to { background-position: -32px 160px; }
+}
+
+@keyframes mood-mist-drift {
+  from { translate: -2% 1%; }
+  to { translate: 2% -2%; }
 }
 
 .empty-hint {
@@ -770,10 +1143,12 @@ main {
 }
 
 .msg {
+  position: relative;
+  z-index: 2;
   max-inline-size: min(82%, 72ch);
   padding: 0.7rem 0.95rem;
   border-radius: 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid #2d354b;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   @media (prefers-reduced-motion: no-preference) {
@@ -789,18 +1164,119 @@ main {
 
 .msg.user {
   align-self: flex-end;
-  background: var(--user-bg);
-  color: var(--text);
-  border-color: var(--user-border);
+  background: #162238;
+  color: #edf0f7;
+  border-color: #3b82f6;
   border-inline-end-width: 4px;
 }
 
 .msg.assistant {
   align-self: flex-start;
-  background: var(--ai-bg);
-  color: var(--text);
-  border-color: var(--ai-border);
+  background: #171626;
+  color: #edf0f7;
+  border-color: #3d355e;
   border-inline-start-width: 4px;
+}
+
+/* Lock crisp high-contrast roleplay colors inside dark chat stage regardless of mood */
+.chat-stage .rp-speaker { color: #38bdf8; }
+.chat-stage .rp-talk { color: #fde047; }
+.chat-stage .rp-work { color: #93c5fd; }
+.chat-stage .rp-expr { color: #f472b6; }
+.chat-stage .rp-paren { background: #6d28d9; color: #ffffff; }
+.chat-stage .rp-admin { background: #b91c1c; color: #ffffff; border-color: #f87171; }
+
+/* Inline Scene Image Banner & Chat Card */
+.chat-banners {
+  display: grid;
+  gap: 0.35rem;
+  min-inline-size: 0;
+}
+
+.chat-banners:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.scene-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  padding: 0.38rem 0.6rem;
+  border-radius: 0.55rem;
+  background: var(--surface-2);
+  border: 1px solid var(--accent);
+  font-size: 0.82rem;
+}
+
+.scene-offer-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.scene-offer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline-start: auto;
+}
+
+.btn-offer {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: transparent;
+}
+
+.msg.scene-img-msg {
+  max-inline-size: min(440px, 94%);
+  white-space: normal;
+}
+
+.scene-img-frame {
+  margin-top: 0.4rem;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  border: 1px solid #303a52;
+  background: #090b12;
+}
+
+.scene-img-frame img {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 360px;
+  object-fit: contain;
+}
+
+.scene-img-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  color: #a6b0c3;
+}
+
+.scene-prompt-details {
+  margin-top: 0.4rem;
+  font-size: 0.76rem;
+  color: #a6b0c3;
+}
+
+.scene-prompt-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.scene-prompt-details p {
+  margin: 0.35rem 0 0;
+  line-height: 1.4;
 }
 
 .msg-role {

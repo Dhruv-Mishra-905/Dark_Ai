@@ -101,6 +101,7 @@ def create_api_blueprint(
         temperature = data.get("temperature")
         num_predict = data.get("num_predict")
         action = data.get("action", "send")
+        meters = data.get("meters")
 
         try:
             manager.ensure_chat_ready_sync(model_id)
@@ -123,6 +124,7 @@ def create_api_blueprint(
                     temperature=temperature,
                     num_predict=num_predict,
                     action=action,
+                    meters=meters,
                 )
             except Exception as exc:
                 with manager.lock:
@@ -147,6 +149,46 @@ def create_api_blueprint(
                 model_id=model_id,
             )
             return jsonify({"suggestions": suggestions})
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 500
+
+    @bp.post("/api/chat/mood")
+    def api_chat_mood():
+        data = request.get_json(silent=True) or {}
+        messages = data.get("messages") or []
+        character_id = data.get("character_id")
+        meters = data.get("meters") or {}
+        model_id = data.get("model_id")
+        try:
+            manager.ensure_chat_ready_sync(model_id)
+            updated = chat_service.analyze_mood_and_meters(
+                messages=messages,
+                character_id=character_id,
+                current_meters=meters,
+                model_id=model_id,
+            )
+            return jsonify(updated)
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 500
+
+    @bp.post("/api/chat/scene-prompt")
+    def api_chat_scene_prompt():
+        data = request.get_json(silent=True) or {}
+        messages = data.get("messages") or []
+        if not messages:
+            return jsonify({"error": "Start a scene first before creating a scene image."}), 400
+        character_id = data.get("character_id")
+        meters = data.get("meters") or {}
+        model_id = data.get("model_id")
+        try:
+            manager.ensure_chat_ready_sync(model_id)
+            spec = chat_service.build_scene_image_prompt(
+                messages=messages,
+                character_id=character_id,
+                current_meters=meters,
+                model_id=model_id,
+            )
+            return jsonify(spec)
         except Exception as exc:
             return jsonify({"error": str(exc)}), 500
 
